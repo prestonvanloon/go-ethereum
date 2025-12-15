@@ -986,6 +986,12 @@ func (api *ConsensusAPI) ExchangeCapabilities([]string) []string {
 		if string(name) == "ExchangeCapabilities" {
 			continue
 		}
+		if string(name) == "GetBlobsV2" {
+			// engine_getBlobsV2 is not available until after the chain has synced to the Osaka fork.
+			if head := api.eth.BlockChain().CurrentHeader(); api.config().LatestFork(head.Time) < forks.Osaka {
+				continue
+			}
+		}
 		caps = append(caps, "engine_"+string(unicode.ToLower(name[0]))+string(name[1:]))
 	}
 	return caps

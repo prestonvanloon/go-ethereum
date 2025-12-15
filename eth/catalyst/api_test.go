@@ -27,6 +27,7 @@ import (
 	"math/big"
 	"math/rand"
 	"reflect"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -2098,4 +2099,44 @@ func runGetBlobsV2(t testing.TB, api *ConsensusAPI, start, limit int, fillRandom
 	if !reflect.DeepEqual(result, expect) {
 		t.Fatalf("Unexpected result for case %s", name)
 	}
+}
+
+func TestExchangeCapabilities(t *testing.T) {
+	t.Run("engine_getBlobsV2 should not be returned pre-Osaka", func(t *testing.T) {
+		config := *params.MergedTestChainConfig
+		config.OsakaTime = nil // Disable Osaka
+
+		genesis := &core.Genesis{
+			Config:     &config,
+			Alloc:      types.GenesisAlloc{testAddr: {Balance: testBalance}},
+			Difficulty: common.Big0,
+		}
+		n, ethservice := startEthService(t, genesis, nil)
+		defer n.Close()
+
+		api := newConsensusAPIWithoutHeartbeat(ethservice)
+		caps := api.ExchangeCapabilities(nil)
+
+		if slices.Contains(caps, "engine_getBlobsV2") {
+			t.Fatal("engine_getBlobsV2 should not be returned pre-Osaka")
+		}
+	})
+
+	t.Run("engine_getBlobsV2 should be returned post-Osaka", func(t *testing.T) {
+		genesis := &core.Genesis{
+			Config:     params.MergedTestChainConfig,
+			Alloc:      types.GenesisAlloc{testAddr: {Balance: testBalance}},
+			Difficulty: common.Big0,
+			Timestamp:  1, // Ensures Osaka is active
+		}
+		n, ethservice := startEthService(t, genesis, nil)
+		defer n.Close()
+
+		api := newConsensusAPIWithoutHeartbeat(ethservice)
+		caps := api.ExchangeCapabilities(nil)
+
+		if !slices.Contains(caps, "engine_getBlobsV2") {
+			t.Fatal("engine_getBlobsV2 should be returned post-Osaka")
+		}
+	})
 }
